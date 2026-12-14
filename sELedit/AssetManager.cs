@@ -1,4 +1,4 @@
-﻿using sELedit.Properties;
+using sELedit.Properties;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -14,7 +14,18 @@ namespace sELedit
 {
     public class AssetManager
     {
-        public int DDSFORMAT = 6;
+        public readonly List<string> LoadWarnings = new List<string>();
+
+        private void LoadOptional(string name, Action action)
+        {
+            try { action(); }
+            catch (Exception ex)
+            {
+                LoadWarnings.Add(name + ": " + ex.Message);
+                MainWindow.LogLoadIssue(name + "\n" + ex);
+            }
+        }
+        public int DDSFORMAT = (int)DDSReader.Utils.PixelFormat.UNKNOWN;
         internal delegate void UpdateProgressDelegate(string value, int min, int max);
         private SortedList<int, int> item_color;
         private int rows;
@@ -42,6 +53,28 @@ namespace sELedit
 
 		public bool load(ref ColorProgressBar.ColorProgressBar cpb2)
         {
+            // Publish an empty cache before loading optional game resources.
+            MainWindow.database = database;
+            database.imageposition = imageposition = new SortedList<string, Point>();
+            database.imagesx = imagesx = new SortedList<int, string>();
+            item_color = new SortedList<int, int>();
+            item_desc = new SortedList<int, string>();
+            item_ext_desc = new SortedList();
+            database.ImageTask = new ImageList();
+            MainWindow.LocalizationText = new SortedList();
+            MainWindow.addonslist = new SortedList();
+            MainWindow.buff_str = new string[0];
+            MainWindow.skillstr = new string[0];
+            database._wepon = _wepon = new SortedList();
+            database._armor = _armor = new SortedList();
+            database._decoration = _decoration = new SortedList();
+            database._suite = _suite = new SortedList();
+            string resources = Path.Combine(Application.StartupPath, "resources");
+            bool hasConfigs = File.Exists(MainWindow.XmlData.ConfigsPckPath);
+            if (hasConfigs)
+                Directory.CreateDirectory(Path.Combine(resources, "configs"));
+            if (File.Exists(MainWindow.XmlData.SurfacesPckPath))
+                Directory.CreateDirectory(Path.Combine(resources, "surfaces", "iconset"));
             cpb2.Maximum = 10;
             cpb2.Minimum = 0;
             cpb2.Value = 0;
@@ -51,9 +84,13 @@ namespace sELedit
             if (sourceBitmap == null)
             {
                
-                imageposition = LoadSurfaces();
+                if (File.Exists(MainWindow.XmlData.SurfacesPckPath) ||
+                    (File.Exists(Path.Combine(resources, "surfaces", "iconset", "iconlist_ivtrm.png")) &&
+                     File.Exists(Path.Combine(resources, "surfaces", "iconset", "iconlist_ivtrm.txt"))))
+                    LoadOptional("surfaces.pck / icones", () => imageposition = LoadSurfaces());
                 cpb2.Value++;
-                loadItem_color();
+                if (hasConfigs || File.Exists(Path.Combine(resources, "configs", "item_color.txt")))
+                    LoadOptional("configs.pck / cores e descricoes", loadItem_color);
                 cpb2.Value++;
             }
 
@@ -64,30 +101,42 @@ namespace sELedit
                 //LoadTheme();
                 Application.DoEvents();
                 cpb2.Value++;
-                LoadLocalizationText();
+                if (File.Exists(Path.Combine(resources, "data", "language_en.txt")))
+                    LoadOptional("idioma", LoadLocalizationText);
                 Application.DoEvents();
                 //this.LoadInstanceList();
                 //Application.DoEvents();
                 cpb2.Value++;
-                LoadBuffList();
+                if (hasConfigs || File.Exists(Path.Combine(resources, "configs", "buff_str.txt")))
+                    LoadOptional("configs.pck / buff_str.txt", LoadBuffList);
                 Application.DoEvents();
                 cpb2.Value++;
-                LoadItemExtDescList();
+                if (hasConfigs || File.Exists(Path.Combine(resources, "configs", "item_ext_desc.txt")))
+                    LoadOptional("configs.pck / item_ext_desc.txt", LoadItemExtDescList);
                 Application.DoEvents();
                 cpb2.Value++;
-                LoadSkillList();
+                if (hasConfigs || File.Exists(Path.Combine(resources, "configs", "skillstr.txt")))
+                    LoadOptional("configs.pck / skillstr.txt", LoadSkillList);
                 Application.DoEvents();
                 cpb2.Value++;
-                LoadAddonList();
+                if (File.Exists(Path.Combine(resources, "data", "addon_table.txt")))
+                    LoadOptional("addon_table.txt", LoadAddonList);
                 cpb2.Value++;
                 Application.DoEvents();
                 firstLoad = false;
-				addons_wac();
+				LoadOptional("listas de addons", addons_wac);
                 cpb2.Value++;
 
 
             }
             
+            database.item_color = database.item_color ?? item_color;
+            database.item_desc = database.item_desc ?? item_desc;
+            database.item_ext_desc = database.item_ext_desc ?? item_ext_desc;
+            database.LocalizationText = MainWindow.LocalizationText;
+            database.addonslist = MainWindow.addonslist;
+            database.buff_str = MainWindow.buff_str;
+            database.skillstr = MainWindow.skillstr;
             MainWindow.database = database;
             
             return true;
@@ -123,10 +172,10 @@ namespace sELedit
 			string am = Path.GetDirectoryName(Application.ExecutablePath) + @"\" + @"resources\opt\add_armor.txt";
 			string dec = Path.GetDirectoryName(Application.ExecutablePath) + @"\" + @"resources\opt\add_decoration.txt";
 			string st = Path.GetDirectoryName(Application.ExecutablePath) + @"\" + @"resources\opt\add_suite.txt";
-			string[] lines_w = File.ReadAllLines(wp);
-			string[] lines_a = File.ReadAllLines(am);
-			string[] lines_d = File.ReadAllLines(dec);
-			string[] lines_e = File.ReadAllLines(st);
+			string[] lines_w = File.Exists(wp) ? File.ReadAllLines(wp) : new string[0];
+			string[] lines_a = File.Exists(am) ? File.ReadAllLines(am) : new string[0];
+			string[] lines_d = File.Exists(dec) ? File.ReadAllLines(dec) : new string[0];
+			string[] lines_e = File.Exists(st) ? File.ReadAllLines(st) : new string[0];
 			_wepon = new SortedList(); _armor = new SortedList(); _decoration = new SortedList(); _suite = new SortedList();
 			_wepon.Clear(); _armor.Clear(); _decoration.Clear(); _suite.Clear();
             
@@ -241,317 +290,69 @@ namespace sELedit
 
 
 
-		public void loadItem_color()
-		{
-            try
+		private string[] ReadConfigLines(string name)
+        {
+            string cached = Path.Combine(Application.StartupPath, "resources", "configs", name);
+            if (File.Exists(MainWindow.XmlData.ConfigsPckPath))
             {
-                if (File.Exists(MainWindow.XmlData.ConfigsPckPath))
+                using (var archive = new PCKs(MainWindow.XmlData.ConfigsPckPath))
                 {
-                    item_color = new SortedList<int,int>();
-                    pck = new PCKs(MainWindow.XmlData.ConfigsPckPath);
-                    IEnumerable<PCKFileEntry> source = pck.Files.Where<PCKFileEntry>((Func<PCKFileEntry, bool>)(i => i.Path.StartsWith("configs\\item_color.txt")));
-                    byte[] array = ((IEnumerable<byte>)pck.ReadFile(pck.PckFile, source.ElementAt<PCKFileEntry>(0))).ToArray<byte>();
-
-                    string tempFileName = Path.GetDirectoryName(Application.ExecutablePath) + @"\" + @"resources\configs\item_color.txt";
-                    File.WriteAllBytes(tempFileName, array);
-                    var item_color_Read = File.ReadAllLines(tempFileName, Encoding.GetEncoding("GBK"));
-
-
-                    for (int i = 0; i < item_color_Read.Length; i++)
-                    {
-                        if (item_color_Read[i] != null)
-                        {
-                            string[] data = item_color_Read[i].Split(null);
-                            string v1 = data[0].ToString();
-                            string v2 = data[1].ToString();
-                            if (v1.Length > 0 && v2.Length > 0)
-                            {
-                                item_color.Add(int.Parse(v1), int.Parse(v2));
-                            }
-                            else
-                            {
-                                if (v1.Length > 0)
-                                {
-                                    item_color.Add(int.Parse(v1), 0);
-                                }
-                                if (v2.Length > 0)
-                                {
-                                    item_color.Add(0, int.Parse(v2));
-                                }
-                            }
-                        }
-                        else
-                        {
-
-                        }
-                    }
-					database.item_color = item_color;
-
-					loaditem_desc();
-
-				}
-                else
-                {
-                    string line;
-                    item_color = new SortedList<int, int>();
-                    string iconlist_ivtrm = Path.GetDirectoryName(Application.ExecutablePath) + @"\resources\configs\item_color.txt";
-
-                    string extension = Path.GetExtension(iconlist_ivtrm);
-                    if (extension == ".txt")
-                    {
-                        Encoding enc = Encoding.GetEncoding("GBK");
-                        int lines = File.ReadAllLines(iconlist_ivtrm).Length;
-                        StreamReader file = new StreamReader(iconlist_ivtrm, enc);
-                        int count = 0;
-                        while ((line = file.ReadLine()) != null)
-                        {
-                            Application.DoEvents();
-                            string[] data = line.Split(null);
-                            try
-                            {
-                                string v1 = data[0].ToString();
-                                string v2 = data[1].ToString();
-                                if (v1.Length > 0 && v2.Length > 0)
-                                {
-                                    item_color.Add(int.Parse(v1), int.Parse(v2));
-                                }
-                                else
-                                {
-                                    if (v1.Length > 0)
-                                    {
-                                        item_color.Add(int.Parse(v1), 0);
-                                    }
-                                    if (v2.Length > 0)
-                                    {
-                                        item_color.Add(0, int.Parse(v2));
-                                    }
-                                }
-                            }
-                            catch (Exception) { }
-                            count++;
-                        }
-                        file.Close();
-                    }
-
-					database.item_color = item_color;
-
-					loaditem_desc();
-
-
-				}
+                    var entry = archive.Files.FirstOrDefault(f => f.Path == "configs\\" + name);
+                    if (entry == null) throw new FileNotFoundException("configs.pck nao contem " + name);
+                    Directory.CreateDirectory(Path.GetDirectoryName(cached));
+                    File.WriteAllBytes(cached, archive.ReadFile(archive.PckFile, entry));
+                }
             }
-            catch (Exception)
+            return File.ReadAllLines(cached, Encoding.GetEncoding(936));
+        }
+
+        public void loadItem_color()
+        {
+            item_color = new SortedList<int, int>();
+            foreach (string line in ReadConfigLines("item_color.txt"))
             {
-
-                throw;
+                string value = line.Trim();
+                if (value.Length == 0 || value.StartsWith("#") || value.StartsWith("/")) continue;
+                string[] fields = value.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+                int id, color;
+                if (fields.Length < 2 || !int.TryParse(fields[0], out id) || !int.TryParse(fields[1], out color))
+                    throw new InvalidDataException("Linha invalida em item_color.txt: " + value);
+                item_color[id] = color;
             }
-            
+            database.item_color = item_color;
+            if (File.Exists(MainWindow.XmlData.ConfigsPckPath) ||
+                File.Exists(Path.Combine(Application.StartupPath, "resources", "configs", "item_desc.txt")))
+                loaditem_desc();
         }
 
         public void loaditem_desc()
         {
-            try
+            item_desc = new SortedList<int, string>();
+            string[] lines = ReadConfigLines("item_desc.txt");
+            for (int index = 0; index < lines.Length; index++)
             {
-                
-                if (File.Exists(MainWindow.XmlData.ConfigsPckPath))
-                {
-                    pck = new PCKs(MainWindow.XmlData.ConfigsPckPath);
-                    item_desc = new SortedList<int, string>();
-                    IEnumerable<PCKFileEntry> source = pck.Files.Where<PCKFileEntry>((Func<PCKFileEntry, bool>)(i => i.Path.StartsWith("configs\\item_desc.txt")));
-                    byte[] array = ((IEnumerable<byte>)pck.ReadFile(pck.PckFile, source.ElementAt<PCKFileEntry>(0))).ToArray<byte>();
-                   // var sd = pck.
-                    string tempFileName = Path.GetDirectoryName(Application.ExecutablePath) + @"\" + @"resources\configs\item_desc.txt";
-                    File.WriteAllBytes(tempFileName, array);
-                    var item_desc_Read = File.ReadAllLines(tempFileName, Encoding.GetEncoding("GBK"));
-
-                    for (int i = 0; i < item_desc_Read.Length; i++)
-                    {
-                        
-                            if (item_desc_Read[i] != null && item_desc_Read[i].Length > 0 && !item_desc_Read[i].StartsWith("#") && !item_desc_Read[i].StartsWith("/"))
-                            {
-                                string[] data = item_desc_Read[i].Split('"');
-                                data = data.Where(a => a != "").ToArray();
-                                try
-                                {
-                                    Application.DoEvents();
-                                    item_desc.Add(i, data[0])/*, data[1].ToString().Replace('"', ' ')*/;
-                                }
-                            catch (Exception e) { MessageBox.Show(e.Message); }
-                            }
-                         
-                    }
-                }
-                else
-                {
-                    string line;
-                    item_desc = new SortedList<int, string>();
-                    string iconlist_ivtrm = Path.GetDirectoryName(Application.ExecutablePath) + @"\resources\configs\item_desc.txt";
-                    Encoding enc = Encoding.GetEncoding("GBK");
-                    int lines = File.ReadAllLines(iconlist_ivtrm).Length;
-                    StreamReader file = new StreamReader(iconlist_ivtrm, enc);
-                    Application.DoEvents();
-                    int count = 0;
-
-                    while ((line = file.ReadLine()) != null)
-                    {
-                        if (line != null && line.Length > 0 && !line.StartsWith("#") && !line.StartsWith("/"))
-                        {
-                            string[] data = line.Split('"');
-                            data = data.Where(a => a != "").ToArray();
-                            try
-                            {
-                                Application.DoEvents();
-                                item_desc.Add(count, data[0])/*, data[1].ToString().Replace('"', ' ')*/;
-                            }
-                            catch (Exception) { }
-                        }
-                        count++;
-                    }
-                    file.Close();
-                    database.item_desc = item_desc;
-                }
+                string value = lines[index].Trim();
+                if (value.Length == 0 || value.StartsWith("#") || value.StartsWith("/")) continue;
+                string part = value.Split('"').FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
+                if (part != null) item_desc[index] = part;
             }
-            catch (Exception)
-            {
-
-                throw;
-            }
-            
+            database.item_desc = item_desc;
         }
 
         public void LoadItemExtDescList()
         {
-            try
+            item_ext_desc = new SortedList();
+            foreach (string line in ReadConfigLines("item_ext_desc.txt"))
             {
-                if (database.item_ext_desc != null)
-                {
-                    
-                    //MainWindow.item_ext_desc_TXT = database.item_ext_desc;
-                    return;
-                }
-
-                if (File.Exists(MainWindow.XmlData.ConfigsPckPath))
-                {
-                    pck = new PCKs(MainWindow.XmlData.ConfigsPckPath);
-                    try
-                    {
-                        IEnumerable<PCKFileEntry> source = pck.Files.Where<PCKFileEntry>((Func<PCKFileEntry, bool>)(i => i.Path.StartsWith("configs\\item_ext_desc.txt")));
-                        byte[] array = ((IEnumerable<byte>)pck.ReadFile(pck.PckFile, source.ElementAt<PCKFileEntry>(0))).ToArray<byte>();
-
-                        string tempFileName = Path.GetDirectoryName(Application.ExecutablePath) + @"\" + @"resources\configs\item_ext_desc.txt";
-                        File.WriteAllBytes(tempFileName, array);
-                        var item_ext_desc_Read = File.ReadAllLines(tempFileName, Encoding.GetEncoding("GBK"));
-
-                        string result = string.Join("\n", item_ext_desc_Read);
-                        if (result != string.Empty)
-                        {
-                            try
-                            {
-                                item_ext_desc = new SortedList();
-                                var arr_result = result.Split('\n');
-                                int start_Arr = 0;
-
-                                for (int i = 0; i < arr_result.Length; i++)
-                                {
-                                    if (!arr_result[i].StartsWith("/") && !arr_result[i].StartsWith("#") && arr_result[i] != string.Empty)
-                                    {
-
-                                        var desfragmento = arr_result[i].Split('\"');
-
-
-                                        int num;
-                                        bool res = int.TryParse(desfragmento[0].Replace(" ", "").Replace("\t", ""), out num);
-
-                                        if (res)
-                                        {
-                                            if (!item_ext_desc.ContainsKey(desfragmento[0].Replace(" ", "").Replace("\t", "")))
-                                            {
-                                                item_ext_desc.Add(desfragmento[0].Replace(" ", "").Replace("\t", "").Trim(), desfragmento[1]);
-                                            }
-
-                                        }
-
-                                    }
-
-                                }
-
-
-
-                                //MainWindow.item_ext_desc_TXT = result.Split(new char[] { '\"' });
-                                //string[] temp = MainWindow.item_ext_desc_TXT[0].Split(new char[] { '\n' });
-                                //MainWindow.item_ext_desc_TXT[0] = temp[temp.Length - 1];
-
-
-                            }
-                            catch (Exception e)
-                            {
-                                MessageBox.Show("ERROR LOADING ITEM DESCRIPTION LIST\n" + e.Message);
-                            }
-                        }
-                        else
-                        {
-                            MessageBox.Show("NOT FOUND item_ext_desc.txt!");
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        MessageBox.Show("ERROR LOADING ITEM DESCRIPTION LIST\n" + ex.Message);
-                    }
-                }
-                else
-                {
-                    try
-                    {
-                        string path = Path.GetDirectoryName(Application.ExecutablePath) + @"\resources\configs\item_ext_desc.txt";
-                        string extension = Path.GetExtension(path);
-                        if (File.Exists(path))
-                        {
-                            try
-                            {
-                                item_ext_desc = new SortedList();
-
-                                using(StreamReader sr = new StreamReader(path, Encoding.Unicode))
-                                while (!sr.EndOfStream)
-                                {   
-                                        string line = sr.ReadLine();
-                                        if (!(line.StartsWith("#") || line.StartsWith("/") || string.IsNullOrEmpty(line)))
-                                        {
-                                            var xLine = line.Split('"').Where(x => !string.IsNullOrEmpty(x)).ToArray();
-                                            item_ext_desc.Add(xLine[0].Replace("\t",null), xLine[1]);
-                                        }
-                                }
-
-                            }
-                            catch (Exception e)
-                            {
-                                MessageBox.Show("ERROR LOADING ITEM DESCRIPTION LIST\n" + e.Message);
-                            }
-                        }
-                        else
-                        {
-                            MessageBox.Show("NOT FOUND item_ext_desc.txt!");
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        MessageBox.Show("ERROR LOADING ITEM DESCRIPTION LIST\n" + ex.Message);
-                    }
-                }
-
-
-
-                GC.Collect();
-                database.item_ext_desc = item_ext_desc;
+                int first = line.IndexOf('"'), last = line.LastIndexOf('"'), id;
+                if (first < 0 || last <= first || !int.TryParse(line.Substring(0, first).Trim(), out id)) continue;
+                string key = id.ToString();
+                if (!item_ext_desc.ContainsKey(key)) item_ext_desc.Add(key, line.Substring(first + 1, last - first - 1));
             }
-            catch (Exception)
-            {
-
-                throw;
-            }
-			
+            database.item_ext_desc = item_ext_desc;
         }
 
-		private SortedList<string, Point> LoadSurfaces()
+        private SortedList<string, Point> LoadSurfaces()
         {
            if (File.Exists(MainWindow.XmlData.SurfacesPckPath))
                 {
@@ -572,12 +373,12 @@ namespace sELedit
                             if (File.Exists(tempFileName_img))
                             {
                                 File.Delete(tempFileName_img);
-                                bmp2.Save(tempFileName_img);
+                                File.WriteAllBytes(tempFileName_img, array_IMG);
                                 bmp2.Save(tempFileName_img.Replace(Path.GetExtension(tempFileName_img), ".png"), ImageFormat.Png);
                             }
                             else
                             {
-                                bmp2.Save(tempFileName_img);
+                                File.WriteAllBytes(tempFileName_img, array_IMG);
                                 bmp2.Save(tempFileName_img.Replace(Path.GetExtension(tempFileName_img), ".png"), ImageFormat.Png);
                             }
                         }
@@ -649,7 +450,7 @@ namespace sELedit
                         {
                             LP.preg = a;
                             imagesx.Add(a, fileNames[a]);
-                            imageposition.Add(fileNames[a], new Point(x, y));
+                            imageposition.Add(CacheSave.NormalizeIconName(fileNames[a]), new Point(x, y));
                         }
                         catch (Exception) { }
 
@@ -745,7 +546,7 @@ namespace sELedit
                         {
                             LP.preg = a;
                             imagesx.Add(a, fileNames[a]);
-                            imageposition.Add(fileNames[a], new Point(x, y));
+                            imageposition.Add(CacheSave.NormalizeIconName(fileNames[a]), new Point(x, y));
                         }
                         catch (Exception) { }
 

@@ -27,11 +27,18 @@ namespace sELedit
 
         public bool ContainsKey(string path)
         {
-            return imageposition != null && imageposition.ContainsKey(path);
+            return imageposition != null && imageposition.ContainsKey(NormalizeIconName(path));
+        }
+
+        public static string NormalizeIconName(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return "";
+            return System.IO.Path.GetFileName(path.Trim().Replace('/', '\\')).ToLowerInvariant();
         }
 
         public Bitmap images(string name)
         {
+           name = NormalizeIconName(name);
            if(sourceBitmap != null)
            {
                 if (imageposition.ContainsKey(name))

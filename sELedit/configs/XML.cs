@@ -4,6 +4,8 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Xml.Serialization;
+using System.IO;
+using System.Diagnostics;
 
 namespace sELedit.configs
 {
@@ -17,6 +19,30 @@ namespace sELedit.configs
     [XmlRoot(ElementName = "Settings")]
     public class Settings
     {
+        public static Settings Load(string path, out bool loaded)
+        {
+            loaded = false;
+            try
+            {
+                if (File.Exists(path))
+                {
+                    using (var reader = new StreamReader(path))
+                    {
+                        var settings = (Settings)new XmlSerializer(typeof(Settings)).Deserialize(reader);
+                        if (settings != null)
+                        {
+                            loaded = true;
+                            return settings;
+                        }
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
+            {
+                Trace.WriteLine("Nao foi possivel ler Settings.xml: " + ex);
+            }
+            return new Settings();
+        }
 
         [XmlElement(ElementName = "Version")]
         public string Version { get; set; }

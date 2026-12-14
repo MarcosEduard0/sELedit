@@ -7,7 +7,7 @@ using System.Collections.Generic;
 
 namespace sELedit
 {
-	public class eListCollection
+	public partial class eListCollection
 	{
 		public eListCollection(string elFile, ref ColorProgressBar.ColorProgressBar cpb2)
 		{
@@ -239,6 +239,13 @@ namespace sELedit
         // only works for PW !!!
         public eList[] Load(string elFile, ref ColorProgressBar.ColorProgressBar cpb2)
 		{
+            using (var probe = new BinaryReader(File.OpenRead(elFile)))
+            {
+                uint format = probe.ReadUInt32();
+                if (format == 0x3000025c) return LoadCompressed(elFile, ref cpb2);
+                if ((format & 0xffff0000) == 0x30000000)
+                    throw new InvalidDataException("Versao comprimida de elements.data ainda nao suportada: 0x" + format.ToString("X8"));
+            }
 			eList[] Li = new eList[0];
             addonIndex = new Dictionary<int, int>();
             
@@ -491,6 +498,11 @@ namespace sELedit
 
 		public void Save(string elFile)
 		{
+            if (compressedHeader != null)
+            {
+                SaveCompressed(elFile);
+                return;
+            }
 			if (File.Exists(elFile))
 			{
 				File.Delete(elFile);
@@ -543,6 +555,8 @@ namespace sELedit
 
 		public void Export(string RulesFile, string TargetFile)
 		{
+            if (compressedHeader != null)
+                throw new NotSupportedException("Conversao por regras antigas nao e suportada para elements.data comprimido. Use Salvar como.");
 			// Load the rules
 			Hashtable rules = loadRules(RulesFile);
 

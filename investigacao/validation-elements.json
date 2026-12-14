@@ -1,0 +1,37 @@
+{
+  "source_sha256": "641a07df6529a57cf31faf2cc9fa312ee8d4c6a53ad3a614f7c358d63f82f010",
+  "roundtrip_sha256": "641a07df6529a57cf31faf2cc9fa312ee8d4c6a53ad3a614f7c358d63f82f010",
+  "version": "0x3000025C",
+  "lists": 444,
+  "records": 121502,
+  "dialogs": 3425,
+  "independent_python_verification": true,
+  "changed_records": [
+    {
+      "list": 0,
+      "id": 216,
+      "changed_bytes": 20,
+      "name": "Teste sELedit ação 0\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000"
+    },
+    {
+      "list": 3,
+      "id": 6,
+      "changed_bytes": 25,
+      "name": "Teste sELedit ação 3\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000"
+    },
+    {
+      "list": 22,
+      "id": 2092,
+      "changed_bytes": 21,
+      "name": "Teste sELedit ação 22\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000"
+    },
+    {
+      "list": 351,
+      "id": 6854,
+      "changed_bytes": 30,
+      "name": "Teste sELedit ação 351\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000"
+    }
+  ],
+  "header_preserved": true,
+  "dialogs_preserved": true
+}

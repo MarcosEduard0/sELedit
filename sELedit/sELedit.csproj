@@ -9,8 +9,10 @@
     <RootNamespace>sELedit</RootNamespace>
     <AssemblyName>sELedit NanoTech</AssemblyName>
     <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
+    <RuntimeIdentifiers>win;win-x86</RuntimeIdentifiers>
     <FileAlignment>512</FileAlignment>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsWebBootstrapper>false</IsWebBootstrapper>
     <TargetFrameworkProfile />
     <PublishUrl>publish\</PublishUrl>
@@ -74,11 +76,12 @@
     <Prefer32Bit>true</Prefer32Bit>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="zlib.net" Version="1.0.4" />
     <Reference Include="colorprogressbar">
       <HintPath>.\colorprogressbar.dll</HintPath>
     </Reference>
     <Reference Include="DevILNet">
-      <HintPath>..\..\GShopEditorByLuka-master\GShopEditorByLuka\DevILNet.dll</HintPath>
+      <HintPath>lib\DevILNet.dll</HintPath>
     </Reference>
     <Reference Include="HelixToolkit, Version=2.20.2.0, Culture=neutral, PublicKeyToken=52aa3500039caf0d, processorArchitecture=MSIL">
       <HintPath>..\packages\HelixToolkit.2.20.2\lib\netstandard1.1\HelixToolkit.dll</HintPath>
@@ -90,10 +93,10 @@
       <HintPath>..\packages\HtmlAgilityPack.1.11.37\lib\Net45\HtmlAgilityPack.dll</HintPath>
     </Reference>
     <Reference Include="LBLIBRARY">
-      <HintPath>..\..\GShopEditorByLuka-master\GShopEditorByLuka\LBLIBRARY.dll</HintPath>
+      <HintPath>LBLIBRARY.dll</HintPath>
     </Reference>
     <Reference Include="package">
-      <HintPath>..\..\sTASKedit-master\package\bin\Debug\package.dll</HintPath>
+      <HintPath>lib\package.dll</HintPath>
     </Reference>
     <Reference Include="PresentationCore" />
     <Reference Include="PresentationFramework" />
@@ -113,14 +116,11 @@
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Xml" />
     <Reference Include="tasks">
-      <HintPath>..\..\sTASKedit-master\tasks\bin\Debug\tasks.dll</HintPath>
+      <HintPath>lib\tasks.dll</HintPath>
     </Reference>
     <Reference Include="UIAutomationProvider" />
     <Reference Include="WindowsBase" />
     <Reference Include="WindowsFormsIntegration" />
-    <Reference Include="zlib.net">
-      <HintPath>..\..\settingsPW\settingsPW\bin\zlib.net.dll</HintPath>
-    </Reference>
   </ItemGroup>
   <ItemGroup>
     <Compile Include="AssetManager.cs" />
@@ -166,6 +166,8 @@
     </Compile>
     <Compile Include="COMMON\eList.cs" />
     <Compile Include="COMMON\eListCollection.cs" />
+    <Compile Include="COMMON\CompressedElements.cs" />
+    <Compile Include="COMMON\MppcCodec.cs" />
     <Compile Include="COMMON\eListConversation.cs" />
     <Compile Include="COMMON\Extensions.cs" />
     <Compile Include="COMMON\GetProps\ARMORRUNE_ESSENCE.cs" />
@@ -801,6 +803,13 @@
     <Content Include="DDSReader\DDSReader.xml" />
     <Content Include="favicon.ico" />
     <Content Include="LBLIBRARY.dll" />
+    <Content Include="configs\PW_1.8.9_v604.cfg">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="lib\DevIL.dll">
+      <Link>DevIL.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="OOP_NET\oops\Newtonsoft.Json\Newtonsoft.Json.csproj" />
     <None Include="Resources\Hand.ani" />
     <None Include="Resources\icon_0_0.png" />

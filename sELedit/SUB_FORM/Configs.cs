@@ -88,11 +88,8 @@ namespace sELedit.configs
 
         private void Configs_Load(object sender, EventArgs e)
         {
-				StreamReader reader = new StreamReader(caminho);			
-				XmlSerializer deserializer = new XmlSerializer(typeof(Settings));
-				object obj = deserializer.Deserialize(reader);
-				XmlData = (Settings)obj;
-				reader.Close();
+                bool loaded;
+                XmlData = Settings.Load(caminho, out loaded);
 				elementData = XmlData.ElementsDataPath; Elements_path_textbox.Text = elementData;
 				configPCK = XmlData.ConfigsPckPath; Configs_path.Text = configPCK;
 				surfacePCK = XmlData.SurfacesPckPath; Surfaces_path_textbox.Text = surfacePCK;
@@ -118,6 +115,13 @@ namespace sELedit.configs
 			gshop = textBox_gshop.Text;
 			gshop1 = textBox_gshop1.Text;
 
+            if (!string.IsNullOrWhiteSpace(tasksData) &&
+                string.Equals(tasksData.Trim(), gshop.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                MessageBox.Show(this, "Gshop.data esta apontando para o mesmo arquivo de Tasks.data. Selecione gshop.data no campo Gshop.data.", "Confira o caminho");
+                return;
+            }
+
 			XmlData.ElementsDataPath= elementData;
 			XmlData.ConfigsPckPath= configPCK;
 			XmlData.SurfacesPckPath= surfacePCK;
@@ -127,14 +131,10 @@ namespace sELedit.configs
 
 
 
-			using (var writer = new StringWriter())
-			{
-				new XmlSerializer(XmlData.GetType()).Serialize(writer, XmlData);
-				File.Delete(caminho);
-				StreamWriter sw3 = new StreamWriter(caminho, true, Encoding.UTF8);
-				sw3.Write(writer.ToString());
-				sw3.Close();
-			}
+            using (var writer = new StreamWriter(caminho, false, Encoding.UTF8))
+            {
+                new XmlSerializer(typeof(Settings)).Serialize(writer, XmlData);
+            }
             ATT = true;
             this.Close();
             

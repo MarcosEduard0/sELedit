@@ -1,0 +1,87 @@
+{
+  "path": "C:\\Users\\Marcos Eduardo\\Desktop\\ConduiteDoCosmo\\entradas\\binarios\\elementclient_64.exe",
+  "sha256": "1d94b83f312f6c32386e0006d183534d3a687bdc80734d1513c15fef639cd795",
+  "file_size": 30616528,
+  "machine": "0x8664",
+  "architecture": "x64",
+  "pe_kind": "PE32+",
+  "preferred_image_base": "0x140000000",
+  "image_size": 31502336,
+  "sections": [
+    {
+      "name": ".text",
+      "rva": 4096,
+      "virtual_size": 20926947,
+      "raw_size": 20926976,
+      "raw_offset": 1024,
+      "sha256": "29910432a629a835ff7356bbf7db092a8ca77ce41771ef9d5f38632f7a2914fb"
+    },
+    {
+      "name": ".rdata",
+      "rva": 20934656,
+      "virtual_size": 7200712,
+      "raw_size": 7200768,
+      "raw_offset": 20928000,
+      "sha256": "93e879b8b7f71819cd3611eaaed008f773211e1a417ec883da1a41d9ce158ef3"
+    },
+    {
+      "name": ".data",
+      "rva": 28135424,
+      "virtual_size": 1748048,
+      "raw_size": 873984,
+      "raw_offset": 28128768,
+      "sha256": "c618826bb47e94d242eda2f83e5e1188271c0a8627e0904a7c485957d7942692"
+    },
+    {
+      "name": ".pdata",
+      "rva": 29884416,
+      "virtual_size": 1303116,
+      "raw_size": 1303552,
+      "raw_offset": 29002752,
+      "sha256": "754bf915862e6d00155d7feea829c0a38d0558deef9ce0bb1569d65e5bc4cd50"
+    },
+    {
+      "name": ".tls",
+      "rva": 31191040,
+      "virtual_size": 4449,
+      "raw_size": 4608,
+      "raw_offset": 30306304,
+      "sha256": "5dcd4884f6a930ac7f1041b44472a5c8765ff14f11d2a92e83a4382c72ce4f03"
+    },
+    {
+      "name": "_RDATA",
+      "rva": 31199232,
+      "virtual_size": 10420,
+      "raw_size": 10752,
+      "raw_offset": 30310912,
+      "sha256": "f90c493abd27b66afc81511b73327e8bd31f4b81ee7dd474680f008a79b458ec"
+    },
+    {
+      "name": ".rsrc",
+      "rva": 31211520,
+      "virtual_size": 33776,
+      "raw_size": 33792,
+      "raw_offset": 30321664,
+      "sha256": "465b55ef40022e348ac550edacb85676e4b107b23326adc63eb122ccc4a316d0"
+    },
+    {
+      "name": ".reloc",
+      "rva": 31248384,
+      "virtual_size": 249252,
+      "raw_size": 249344,
+      "raw_offset": 30355456,
+      "sha256": "51a35ba2d3e21dffd9e9c60ee9396619403a99e3b39ab7368cf1e1e3de1efb4d"
+    },
+    {
+      "name": ".NewIT",
+      "rva": 31498240,
+      "virtual_size": 834,
+      "raw_size": 1024,
+      "raw_offset": 30604800,
+      "sha256": "aa49883e426c3c0a268e8a8db1d35ad9b1bdbdd5c85d1541e325d5cec6093d8a"
+    }
+  ],
+  "trailing_data_offset": 30605824,
+  "trailing_data_size": 10704,
+  "trailing_data_sha256": "36fa8e726c9f1e69ab2e5838876b086f778fa4ce22b1864c3834f951e1594b07"
+}

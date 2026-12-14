@@ -48,9 +48,6 @@ namespace sELedit
         ToolTip_addons t2 = new ToolTip_addons();
         public static SortedList LocalizationText;
         string textBox_offset = null;
-        XmlSerializer deserializer;
-        TextReader reader;
-        object obj;
         public static configs.Settings XmlData;
         string caminho = Path.Combine(Application.StartupPath, "Settings.xml");
         public AssetManager asm;
@@ -68,15 +65,55 @@ namespace sELedit
         public set_ADDONS setADD;
         public _major_sub major_Sub;
         public Configs configs;
+        private string pendingElementsFile;
+        private readonly ToolStripLabel loadWarningsLabel = new ToolStripLabel { Name = "loadWarnings", Text = "Avisos de carregamento", Visible = false, ForeColor = Color.OrangeRed };
+        private static readonly object loadLogLock = new object();
+
+        internal static void LogLoadIssue(string detail)
+        {
+            try
+            {
+                lock (loadLogLock) File.AppendAllText(Path.Combine(Application.StartupPath, "carregamento.log"),
+                    DateTime.Now.ToString("s") + " " + detail + Environment.NewLine);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
+        private void ReportLoadWarning(string warning)
+        {
+            if (IsDisposed || Disposing) return;
+            if (InvokeRequired) { BeginInvoke((MethodInvoker)(() => ReportLoadWarning(warning))); return; }
+            loadWarningsLabel.ToolTipText += warning + Environment.NewLine;
+            loadWarningsLabel.Visible = true;
+            LogLoadIssue(warning);
+        }
         private DataGridView dgV;
         private string typeItem;
         private InfoTool ift;
         private PCKs pck;
         public bool Essenc;
 
-        public MainWindow()
+        public MainWindow() : this(null) { }
+
+        public MainWindow(string elementsFile)
         {
             InitializeComponent();
+            pendingElementsFile = elementsFile;
+            var openElements = new ToolStripButton("Abrir elements.data", Properties.Resources.Open_file.ToBitmap());
+            openElements.Name = "openElements";
+            openElements.Click += delegate
+            {
+                using (var dialog = new OpenFileDialog { Filter = "Elements (*.data)|*.data|Todos os arquivos (*.*)|*.*" })
+                {
+                    if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                    pendingElementsFile = dialog.FileName;
+                    InitializeEditor();
+                }
+            };
+            toolStrip_MENU.Items.Insert(0, openElements);
+            toolStrip_MENU.Items.Add(loadWarningsLabel);
+            loadWarningsLabel.Click += delegate { MessageBox.Show(this, loadWarningsLabel.ToolTipText, "Avisos de carregamento"); };
 
             ReadXML();
 
@@ -91,16 +128,50 @@ namespace sELedit
             #endregion
 
             asm = new AssetManager();
-            AssetManagerLoad = new Thread(delegate () { asm.load(ref cpb2); Loads(); }); AssetManagerLoad.Start();
+            Shown += delegate { BeginInvoke((MethodInvoker)InitializeEditor); };
 
           
         }
 
         #region LOADS
+
+        private void InitializeEditor()
+        {
+            Enabled = false;
+            loadWarningsLabel.Visible = false;
+            loadWarningsLabel.ToolTipText = "";
+            try
+            {
+                ReadXML();
+                if (pendingElementsFile != null)
+                {
+                    XmlData.ElementsDataPath = pendingElementsFile;
+                    pendingElementsFile = null;
+                }
+                asm.load(ref cpb2);
+                foreach (string warning in asm.LoadWarnings) ReportLoadWarning(warning);
+                Loads();
+                if (!File.Exists(XmlData.ElementsDataPath))
+                {
+                    Text = "sELedit NanoTech - configure os arquivos do jogo";
+                    toolStripButton_Config.ToolTipText = "Configure os caminhos dos arquivos do jogo para comecar.";
+                }
+            }
+            catch (Exception ex)
+            {
+                LogLoadIssue(ex.ToString());
+                MessageBox.Show(this, "Nao foi possivel carregar os arquivos do jogo. Confira os caminhos em Configuracoes.\n\n" + ex.Message,
+                    "sELedit", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            finally
+            {
+                Enabled = true;
+            }
+        }
         
         void Loads()
         {
-            bool r = ReadXML();
+            bool r = XmlData != null;
             this.Invoke((MethodInvoker)delegate () { this.Enabled = true; });
 
             
@@ -144,22 +215,9 @@ namespace sELedit
         }
         bool ReadXML()
         {
-            try
-            {
-                deserializer = new XmlSerializer(typeof(configs.Settings));
-                reader = new StreamReader(caminho);
-                obj = deserializer.Deserialize(reader);
-                XmlData = (configs.Settings)obj;
-                reader.Close();
-
-                return true;
-            }
-            catch (Exception)
-            {
-                reader.Close();
-                return false;
-            }
-
+            bool loaded;
+            XmlData = sELedit.configs.Settings.Load(caminho, out loaded);
+            return loaded;
         }
         void ReadTask()
         {
@@ -175,6 +233,7 @@ namespace sELedit
                     {
                         if (!GlobalData.Versions.Contains(tph.version))
                         {
+                            ReportLoadWarning("tasks.data: versao " + tph.version + " ainda nao suportada. O elements.data permanece disponivel.");
                             binaryStream.Close();
                             input.Close();
 
@@ -300,12 +359,12 @@ namespace sELedit
                 {
                     FileGshop FileGshop = new FileGshop();
                     FileGshop.ReadFile(XmlData.GshopDataPath, 0);
-                    database.Gshop = FileGshop;
+                    if (FileGshop.List_items == null) ReportLoadWarning("gshop.data: formato ainda nao suportado pela biblioteca de lojas.");
+                    else database.Gshop = FileGshop;
                 }
                 catch (Exception ex)
                 {
-
-
+                    ReportLoadWarning("gshop.data: " + ex.Message);
                 }
             }
             if (File.Exists(XmlData.Gshop1DataPath))
@@ -314,12 +373,12 @@ namespace sELedit
                 {
                     FileGshop FileGshop1 = new FileGshop();
                     FileGshop1.ReadFile(XmlData.Gshop1DataPath, 0);
-                    database.GshopEvent = FileGshop1;
+                    if (FileGshop1.List_items == null) ReportLoadWarning("gshop1.data: formato ainda nao suportado pela biblioteca de lojas.");
+                    else database.GshopEvent = FileGshop1;
                 }
                 catch (Exception ex)
                 {
-
-
+                    ReportLoadWarning("gshop1.data: " + ex.Message);
                 }
             }
         }
@@ -394,7 +453,7 @@ namespace sELedit
 
                         }
                         string timestamp = "";
-                        if (eLC.Lists[0].listOffset.Length > 0)
+                        if (eLC.Lists.Length > 0)
                             // timestamp = ", Timestamp: " + timestamp_to_string(BitConverter.ToUInt32(eLC.Lists[0].listOffset, 0));
                             this.Text = " sELedit NanoTech (" + file + " [Version: " + eLC.VersionData + " Key:"+ eLC.Version.ToString() + timestamp + "])";
                         ElementsPath = file;
@@ -425,7 +484,8 @@ namespace sELedit
             if (configs.ATT)
             {
                 eLC = null; database.Tasks = null; database.Gshop = null; database.GshopEvent = null;
-                AssetManagerLoad = new Thread(delegate () { Loads(); }); AssetManagerLoad.Start();
+                asm = new AssetManager();
+                BeginInvoke((MethodInvoker)InitializeEditor);
             }
 
 
@@ -533,7 +593,7 @@ namespace sELedit
             addItemRecipeToolStripMenuItem.Visible = false;
             dataGridView_elems.Columns[1].Visible = false;
 
-            if (eLC.Lists[comboBox_lists.SelectedIndex].itemUse)
+            if (!eLC.IsCompressed && eLC.Lists[comboBox_lists.SelectedIndex].itemUse)
             {
                 addItemRecipeToolStripMenuItem.Visible = true;
             }
@@ -563,7 +623,7 @@ namespace sELedit
 
                     for (int e = 0; e < eLC.Lists[l].elementValues.Length; e++)
                     {
-                        dataGridView_elems.Rows.Add(new object[] { eLC.GetValue(l, e, 0), "", eLC.GetValue(l, e, pos) });
+                        dataGridView_elems.Rows.Add(new object[] { eLC.GetValue(l, e, 0), Properties.Resources.unknown, eLC.GetValue(l, e, pos) });
 
                     }
                     if (eLC.Lists[l].itemUse){dataGridView_elems.Columns[1].Visible = true;}
@@ -601,6 +661,29 @@ namespace sELedit
             textBox_NAME.Clear(); numericUpDownEx_ID.Value = 0; pictureBox_icon.BackgroundImage = Properties.Resources.unknown;
             panel_buts.Controls.Clear();
             int pd = 0;
+
+            if (eLC != null && eLC.IsCompressed && comboBox_lists.SelectedIndex >= 0 &&
+                comboBox_lists.SelectedIndex != eLC.ConversationListIndex)
+            {
+                int listIndex = comboBox_lists.SelectedIndex;
+                if (dataGridView_elems.CurrentCell == null) return;
+                int recordIndex = dataGridView_elems.CurrentCell.RowIndex;
+                var list = eLC.Lists[listIndex];
+                dataGridView_item.Rows.Clear();
+                for (int field = 0; field < list.elementFields.Length; field++)
+                {
+                    int row = dataGridView_item.Rows.Add(list.elementFields[field], list.elementTypes[field],
+                        eLC.GetValue(listIndex, recordIndex, field), field.ToString());
+                    if (list.elementFields[field] == "unmapped_data" || list.elementFields[field].StartsWith("padding_"))
+                    {
+                        dataGridView_item.Rows[row].Cells[2].ReadOnly = true;
+                        dataGridView_item.Rows[row].Cells[2].ToolTipText = "Bytes preservados; campo ainda nao mapeado para esta versao.";
+                    }
+                }
+                DataGrid(null, null, dataGridView_item);
+                SetItens = true;
+                return;
+            }
 
             if (EnableSelectionItem)
             {
@@ -709,6 +792,8 @@ namespace sELedit
                 }
             }
             
+            if (eLC.IsCompressed && comboBox_lists.SelectedIndex == eLC.ConversationListIndex)
+                foreach (DataGridViewRow row in dataGridView_item.Rows) row.Cells[2].ReadOnly = true;
             add_Returne(int.Parse(dataGridView_elems.Rows[dataGridView_elems.SelectedCells[0].RowIndex].Cells[0].Value.ToString()));
             SetItens = true;
 
@@ -1344,6 +1429,7 @@ namespace sELedit
 
         private void add_Returne(int ID)
         {
+            if (eLC != null && eLC.IsCompressed) return;
             if (ID != 0)
             {
                 #region RECIPE
@@ -1665,6 +1751,7 @@ namespace sELedit
                         }
                         break;
                     case "file_icon":
+                    case "file_icon1":
                         if (database.ContainsKey(Path.GetFileName(item.Cells[2].Value.ToString())))
                         { pictureBox_icon.BackgroundImage = database.images(Path.GetFileName(item.Cells[2].Value.ToString())); }
                         else { pictureBox_icon.BackgroundImage = database.images("unknown.dds"); }
@@ -1737,6 +1824,35 @@ namespace sELedit
         private void change_value_NEW(object sender, DataGridViewCellEventArgs ea)
         {
             DataGridView grid = (DataGridView)sender;
+            if (eLC != null && eLC.IsCompressed)
+            {
+                if (!SetItens || ea.ColumnIndex != 2 || ea.RowIndex < 0 || grid.Rows[ea.RowIndex].Cells[2].ReadOnly ||
+                    comboBox_lists.SelectedIndex == eLC.ConversationListIndex) return;
+                int list = comboBox_lists.SelectedIndex;
+                int field = int.Parse(grid.Rows[ea.RowIndex].Cells[3].Value.ToString());
+                try
+                {
+                    foreach (int record in gridSelectedIndices(dataGridView_elems))
+                    {
+                        eLC.SetValue(list, record, field, Convert.ToString(grid.Rows[ea.RowIndex].Cells[2].Value));
+                        if (eLC.Lists[list].elementFields[field] == "Name")
+                            dataGridView_elems.Rows[record].Cells[2].Value = eLC.GetValue(list, record, field);
+                        if (eLC.Lists[list].elementFields[field] == "ID")
+                            dataGridView_elems.Rows[record].Cells[0].Value = eLC.GetValue(list, record, field);
+                        if (eLC.Lists[list].elementFields[field] == "file_icon" || eLC.Lists[list].elementFields[field] == "file_icon1")
+                        {
+                            string icon = eLC.GetValue(list, record, field);
+                            pictureBox_icon.BackgroundImage = database.images(database.ContainsKey(icon) ? icon : "unknown.dds");
+                            dataGridView_elems.InvalidateRow(record);
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, "Valor invalido para este campo.\n" + ex.Message, "sELedit");
+                }
+                return;
+            }
             if (SetItens)
             {
 
@@ -2012,6 +2128,23 @@ namespace sELedit
 
         private void dataGridView_elems_RowPrePaint(object sender, DataGridViewRowPrePaintEventArgs ee)
         {
+            if (eLC != null && eLC.IsCompressed)
+            {
+                int listIndex = comboBox_lists.SelectedIndex;
+                if (listIndex < 0 || ee.RowIndex < 0 || database == null || database.sourceBitmap == null) return;
+                var list = eLC.Lists[listIndex];
+                if (ee.RowIndex >= list.elementValues.Length || listIndex == eLC.ConversationListIndex) return;
+                int iconField = Array.IndexOf(list.elementFields, "file_icon");
+                if (iconField < 0) iconField = Array.IndexOf(list.elementFields, "file_icon1");
+                if (iconField < 0) return;
+                string icon = eLC.GetValue(listIndex, ee.RowIndex, iconField);
+                if (!database.ContainsKey(icon)) icon = "unknown.dds";
+                if (!database.ContainsKey(icon)) return;
+                Image image = database.images(icon);
+                var cell = dataGridView_elems.Rows[ee.RowIndex].Cells[1];
+                if (!ReferenceEquals(cell.Value, image)) cell.Value = image;
+                return;
+            }
            
             if (eLC.Lists[comboBox_lists.SelectedIndex].itemUse && !(database.item_color is null))
             {
@@ -2044,6 +2177,7 @@ namespace sELedit
        
         private void dataGridView_item_RowPostPaint(object sender, DataGridViewRowPostPaintEventArgs e)
         {
+            if (eLC != null && eLC.IsCompressed) return;
             DataGridView dgv = (DataGridView)sender;
             if (comboBox_lists.SelectedIndex != 54 && comboBox_lists.SelectedIndex != 40)
             {
@@ -2507,6 +2641,7 @@ namespace sELedit
 
         private void dataGridView_item_RowPrePaint(object sender, DataGridViewRowPrePaintEventArgs e)
         {
+            if (eLC != null && eLC.IsCompressed) return;
             DataGridView dgv = (DataGridView)sender;
             if (comboBox_lists.SelectedIndex == 54 || comboBox_lists.SelectedIndex == 40)
             {
@@ -2622,6 +2757,7 @@ namespace sELedit
         }
         private void dataGridView_item_CellMouseEnter(object sender, DataGridViewCellEventArgs e)
         {
+            if (eLC != null && eLC.IsCompressed) return;
             if (comboBox_lists.SelectedIndex == 74)
             {
                 try
@@ -2723,6 +2859,7 @@ namespace sELedit
         }
         private void dataGridView_elems_CellMouseEnter(object sender, DataGridViewCellEventArgs e)
         {
+            if (eLC != null && eLC.IsCompressed) return;
             try
             {
                 if (customTooltype != null)
@@ -2774,6 +2911,7 @@ namespace sELedit
 
         private void dataGridView_item_CellContentDoubleClick(object sender, DataGridViewCellEventArgs e)
         {
+            if (eLC != null && eLC.IsCompressed) return;
             
 
             if (e.ColumnIndex==2)
@@ -2788,6 +2926,7 @@ namespace sELedit
 
         private void dataGridView_item_DoubleClick(object sender, EventArgs e)
         {
+            if (eLC != null && eLC.IsCompressed) return;
             DataGridView gridView = (DataGridView)sender;
             SendKeys.Send("{ESC}");
             string retur = string.Empty;
@@ -3865,6 +4004,16 @@ namespace sELedit
         #region cab
         private void numericUpDownEx_ID_ValueChanged(object sender, EventArgs e)
         {
+            if (eLC != null && eLC.IsCompressed)
+            {
+                if (!SetItens || dataGridView_elems.CurrentCell == null || comboBox_lists.SelectedIndex == eLC.ConversationListIndex) return;
+                int listIndex = comboBox_lists.SelectedIndex;
+                int recordIndex = dataGridView_elems.CurrentCell.RowIndex;
+                eLC.SetValue(listIndex, recordIndex, 0, numericUpDownEx_ID.Value.ToString());
+                dataGridView_elems.Rows[recordIndex].Cells[0].Value = eLC.GetValue(listIndex, recordIndex, 0);
+                if (dataGridView_item.Rows.Count > 0) dataGridView_item.Rows[0].Cells[2].Value = eLC.GetValue(listIndex, recordIndex, 0);
+                return;
+            }
             if (SetItens)
             {
                 try

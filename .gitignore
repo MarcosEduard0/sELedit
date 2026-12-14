@@ -361,3 +361,7 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Large local game inputs; keep outside the GitHub source history.
+/entradas/dados/surfaces.pck
+/entradas/dados/tasks.data
